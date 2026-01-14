@@ -1,0 +1,9 @@
+<resources>
+    <!-- Burgundy -->
+    <color name="burgundy">#6D1B1B</color>
+    <color name="burgundy_dark">#4A0F0F</color>
+    <color name="burgundy_soft">#F3E9E9</color>
+
+    <color name="white">#FFFFFF</color>
+    <color name="text_primary">#1A1A1A</color>
+</resources>

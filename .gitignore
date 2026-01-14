@@ -1,0 +1,40 @@
+# ===== Gradle =====
+.gradle/
+build/
+**/build/
+
+# ===== Local config =====
+local.properties
+
+# ===== Android Studio =====
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+
+# ===== Logs =====
+*.log
+
+# ===== APK / AAB =====
+*.apk
+*.aab
+
+# ===== Temporary =====
+*.tmp
+*.bak
+*.swp
+
+# ===== Keystore (절대 업로드 금지) =====
+*.jks
+*.keystore
+
+# ===== External / cache =====
+.cxx/
+.externalNativeBuild/
+
+# ===== User-specific =====
+captures/

@@ -1,0 +1,45 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace 'com.example.pictopdf'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.example.pictopdf"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.constraintlayout
+    testImplementation libs.junit
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.espresso.core
+
+    // EXIF 디지털 카메라 등 이미지 파일 데이터 포맷
+    implementation ("androidx.exifinterface:exifinterface:1.4.2")
+    implementation("com.github.bumptech.glide:glide:5.0.5")
+    implementation ("androidx.activity:activity:1.9.3")
+    implementation ("androidx.core:core-ktx:1.13.1")
+}
