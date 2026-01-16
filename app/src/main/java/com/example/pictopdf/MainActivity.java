@@ -23,11 +23,11 @@ import java.util.Locale;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.Button;
 
 public class MainActivity extends AppCompatActivity
         implements ImageListAdapter.DragStartListener,
-        SimpleItemTouchCallback.SwipeListener {
+        SimpleItemTouchCallback.SwipeListener,
+        ImageListAdapter.DeleteListener {
     // 어댑터에서 드래그 시작 요청 호출해서 드래그 연결, 터치콜백에서는 스와이프 감지만 하고 결과는 액티비티에 주게 ...
 
     private final ArrayList<Uri> selectedUris = new ArrayList<>(); // 선택 이미지 Uri 목록
@@ -72,7 +72,7 @@ public class MainActivity extends AppCompatActivity
         rvImages = findViewById(R.id.rvImages);
         rvImages.setLayoutManager(new LinearLayoutManager(this)); // 세로 리스트 형태로 ...
 
-        adapter = new ImageListAdapter(this, selectedUris, this);
+        adapter = new ImageListAdapter(this, this, selectedUris, this);
         rvImages.setAdapter(adapter);
 
         itemTouchHelper = new ItemTouchHelper(new SimpleItemTouchCallback(adapter, this));
@@ -135,8 +135,7 @@ public class MainActivity extends AppCompatActivity
                         try (OutputStream out = getContentResolver().openOutputStream(uri)) {
                             if (out == null) throw new IOException("OutputStream is null");
 
-                            Integer capMaxPx = 8000;
-                            boolean perImageOrientation = true;
+                            Integer capMaxPx = 6000;
 
                             PdfMaker.imagesToSinglePdf_MaxPage_WithOrientationPolicy(
                                     this,
@@ -191,7 +190,7 @@ public class MainActivity extends AppCompatActivity
         lastRemoved = adapter.removeAtForUndo(position);
 
         undoSnackbar = Snackbar.make(rvImages, "삭제됨", Snackbar.LENGTH_LONG)
-                .setAction("UNDO", v -> {
+                .setAction("삭제 취소", v -> {
                     adapter.restore(lastRemoved);
                     lastRemoved = null;
                 });
@@ -229,6 +228,12 @@ public class MainActivity extends AppCompatActivity
         View save = findViewById(R.id.btnSavePdf);
         if (pick != null) pick.setEnabled(enabled);
         if (save != null) save.setEnabled(enabled);
+    }
+
+    @Override
+    public void onDeleteRequested(int position) {
+        // 버튼 삭제도 스와이프 삭제와 동일한 Undo 흐름을 사용
+        onItemSwiped(position);
     }
 }
 

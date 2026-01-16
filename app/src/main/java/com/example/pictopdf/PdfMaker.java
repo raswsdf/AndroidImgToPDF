@@ -219,7 +219,7 @@ public class PdfMaker {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = false;
         o.inSampleSize = inSample;
-        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        o.inPreferredConfig = Bitmap.Config.RGB_565;
 
         try (InputStream is2 = resolver.openInputStream(uri)) {
             if (is2 == null) throw new IOException("openInputStream failed: " + uri);
@@ -229,12 +229,11 @@ public class PdfMaker {
         }
     }
 
-    // 샘플링 계산: target 대비 너무 큰 경우만 줄임(화질 유지 우선)
+    // 샘플링 계산: target에 최대한 맞춰 디코딩(용량 절감)
     private static int calcInSampleSize(int srcW, int srcH, int reqW, int reqH) {
         int inSample = 1;
-        // req*2 기준으로만 줄여서 과도한 다운스케일 방지
-        while (srcW / inSample > reqW * 2 && srcH / inSample > reqH * 2) {
-            inSample *= 2;
+        while (srcW / inSample > reqW || srcH / inSample > reqH) {
+            inSample *= 2; // power-of-two 유지
         }
         return Math.max(1, inSample);
     }

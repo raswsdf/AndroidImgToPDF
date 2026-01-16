@@ -25,13 +25,20 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         void onStartDrag(RecyclerView.ViewHolder viewHolder);
     }
 
+    public interface DeleteListener {
+        void onDeleteRequested(int position);
+    }
+
+    private final DeleteListener deleteListener;
+
     // 번호/텍스트만 갱신할 때 사용하는 payload (아이템 전체 바인딩 X ... 썸네일 Glide 재로딩 XXX)
     public static final String PAYLOAD_POS_ONLY = "pos_only";
 
     private final List<Uri> items; // 리사이클러 뷰에 표시할 이미지 Uri 리스트
     private final DragStartListener dragStartListener;
 
-    public ImageListAdapter(Context context, List<Uri> items, DragStartListener dragStartListener) {
+    public ImageListAdapter(Context context, DeleteListener deleteListener, List<Uri> items, DragStartListener dragStartListener) {
+        this.deleteListener = deleteListener;
         this.items = items;
         this.dragStartListener = dragStartListener;
         setHasStableIds(false);
@@ -71,7 +78,10 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         h.btnDelete.setOnClickListener(v -> {
             int pos = h.getBindingAdapterPosition();
             if (pos == RecyclerView.NO_POSITION) return;
-            removeAt(pos);
+
+            if (deleteListener != null) {
+                deleteListener.onDeleteRequested(pos);
+            }
         });
 
         // 4) 핸들을 잡을 때만 드래그 시작
