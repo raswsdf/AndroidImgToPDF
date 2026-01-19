@@ -10,8 +10,9 @@
         android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="pic2pdf     /ᐠ .ᆺ. ᐟ\ﾉ   "
-        android:textSize="14sp"
+        android:text="  /ᐠ .ᆺ. ᐟ\ﾉ      첫 장 기준 방향 &amp; A4 사이즈 변환  (300dpi)   "
+        android:alpha="0.65"
+        android:textSize="12sp"
         android:textColor="@color/text_primary"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
@@ -33,11 +34,12 @@
             android:layout_height="56dp"
             android:layout_weight="1"
             android:text="이미지 선택"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textAllCaps="false"
             app:cornerRadius="14dp"
             app:icon="@drawable/select"
             app:iconSize="20dp"
+            app:iconTint="@color/white"
             android:backgroundTint="@color/burgundy"
             android:textColor="@color/white"/>
 
@@ -51,21 +53,21 @@
 
             <View
                 android:id="@+id/dot1"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
                 android:background="@drawable/dot_inactive"/>
 
             <View
                 android:id="@+id/dot2"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/dot_inactive"/>
 
             <View
                 android:id="@+id/dot3"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/dot_inactive"/>
         </LinearLayout>
@@ -76,13 +78,15 @@
             android:layout_height="56dp"
             android:layout_weight="1"
             android:text="PDF 저장"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textAllCaps="false"
             app:cornerRadius="14dp"
             app:icon="@drawable/pdf"
             app:iconSize="20dp"
+            app:iconTint="@color/white"
             android:backgroundTint="@color/burgundy"
             android:textColor="@color/white"/>
+
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView

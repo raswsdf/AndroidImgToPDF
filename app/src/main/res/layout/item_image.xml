@@ -5,22 +5,25 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <!-- 썸네일 컨테이너: 16:9 고정 박스 -->
+    <!-- 썸네일 컨테이너: 비율 따라 달라지게  -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/thumbBox"
-        android:layout_width="180dp"
+        android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="#EEEEEE"
-        app:layout_constraintDimensionRatio="16:9"
+        android:background="#D9D9D9"
+        app:layout_constraintDimensionRatio="1.414:1"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintWidth_percent="0.33"
+        app:layout_constraintWidth_min="110dp"
+        app:layout_constraintWidth_max="170dp">
 
         <ImageView
             android:id="@+id/ivThumb"
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:scaleType="fitCenter"
-            android:contentDescription="@string/app_name"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
@@ -36,7 +39,7 @@
         android:textStyle="bold"
         android:maxLines="1"
         app:layout_constraintStart_toEndOf="@id/thumbBox"
-        app:layout_constraintEnd_toStartOf="@id/btnDelete"
+        app:layout_constraintEnd_toStartOf="@id/rightActionColumn"
         app:layout_constraintTop_toTopOf="@id/thumbBox"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp"/>
@@ -46,36 +49,50 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:text="content://..."
-        android:textSize="12sp"
+        android:textSize="10sp"
         android:maxLines="2"
         android:ellipsize="end"
+        app:layout_constraintEnd_toStartOf="@id/rightActionColumn"
         app:layout_constraintStart_toStartOf="@id/tvIndex"
         app:layout_constraintEnd_toEndOf="@id/tvIndex"
         app:layout_constraintTop_toBottomOf="@id/tvIndex"
         android:layout_marginTop="4dp"/>
 
-    <ImageButton
-        android:id="@+id/btnDelete"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="delete"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/delete"
-        android:scaleType="centerInside"
-        android:padding="6dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"/>
+    <LinearLayout
+        android:id="@+id/rightActionColumn"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        app:layout_constraintTop_toTopOf="@id/thumbBox"
+        app:layout_constraintBottom_toBottomOf="@id/thumbBox"
+        app:layout_constraintEnd_toEndOf="parent">
 
-    <ImageView
-        android:id="@+id/ivHandle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="drag_handle"
-        android:src="@drawable/scroll"
-        android:scaleType="centerInside"
-        android:padding="6dp"
-        android:alpha="0.85"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"/>
+        <ImageButton
+            android:id="@+id/btnDelete"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="delete"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/delete"
+            android:scaleType="centerInside"
+            android:padding="6dp"
+            android:alpha="0.55"
+            app:tint="@color/burgundy" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="10dp" />
+
+        <ImageView
+            android:id="@+id/ivHandle"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="drag_handle"
+            android:src="@drawable/scroll"
+            android:scaleType="centerInside"
+            android:padding="6dp"
+            android:alpha="0.6" />
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
