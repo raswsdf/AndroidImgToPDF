@@ -10,9 +10,11 @@
         android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="  /ᐠ .ᆺ. ᐟ\ﾉ      첫 장 기준 방향 &amp; A4 사이즈 변환  (300dpi)   "
-        android:alpha="0.65"
+        android:text="  /ᐠ .ᆺ. ᐟ\ﾉ  \n 첫 장 기준으로 방향 설정 &amp; A4 사이즈 pdf 변환 (300 dpi) "
+        android:alpha="0.7"
         android:textSize="12sp"
+        android:layout_marginTop="3sp"
+        android:layout_marginBottom="2sp"
         android:textColor="@color/text_primary"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>

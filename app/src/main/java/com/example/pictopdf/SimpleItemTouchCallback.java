@@ -11,7 +11,7 @@ public class SimpleItemTouchCallback extends ItemTouchHelper.Callback {
     }
 
     private final ImageListAdapter adapter;
-    private final SwipeListener swipeListener;
+    private final SwipeListener swipeListener; // 0120 지금으로서는 쓸 일 X
 
     public SimpleItemTouchCallback(ImageListAdapter adapter, SwipeListener swipeListener) {
         this.adapter = adapter;
@@ -24,7 +24,8 @@ public class SimpleItemTouchCallback extends ItemTouchHelper.Callback {
     @Override
     public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
         int dragFlags = ItemTouchHelper.UP | ItemTouchHelper.DOWN;
-        int swipeFlags = ItemTouchHelper.START | ItemTouchHelper.END;
+        int swipeFlags = 0; // 오히려 지금 불편해져서 삭제함. 나중에 쓸 거라면 해제만 하면 됨 !!!
+        // = ItemTouchHelper.START | ItemTouchHelper.END;
         return makeMovementFlags(dragFlags, swipeFlags);
     }
 
@@ -38,8 +39,9 @@ public class SimpleItemTouchCallback extends ItemTouchHelper.Callback {
 
     @Override
     public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-        int pos = viewHolder.getBindingAdapterPosition();
-        swipeListener.onItemSwiped(pos);
+        // 0120 현재 호출될 일 없음!
+//        int pos = viewHolder.getBindingAdapterPosition();
+//        swipeListener.onItemSwiped(pos);
     }
 
     @Override

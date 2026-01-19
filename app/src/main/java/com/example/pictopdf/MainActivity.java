@@ -19,6 +19,7 @@ import java.io.OutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Locale;
 
 import android.os.Handler;
@@ -31,6 +32,8 @@ public class MainActivity extends AppCompatActivity
     // 어댑터에서 드래그 시작 요청 호출해서 드래그 연결, 터치콜백에서는 스와이프 감지만 하고 결과는 액티비티에 주게 ...
 
     private final ArrayList<Uri> selectedUris = new ArrayList<>(); // 선택 이미지 Uri 목록
+    // 중복 방지용 Set (Uri 기준)
+    private final HashSet<Uri> selectedUriSet = new HashSet<>();
 
     private RecyclerView rvImages; // 이미지 목록 보일 리사이클러뷰
     private ImageListAdapter adapter;
@@ -53,11 +56,17 @@ public class MainActivity extends AppCompatActivity
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // 회전/프로세스 복구 시 선택 리스트 복원
         if (savedInstanceState != null) {
             ArrayList<String> uriStrings = savedInstanceState.getStringArrayList(KEY_SELECTED_URIS);
             if (uriStrings != null) {
                 selectedUris.clear();
-                for (String s : uriStrings) selectedUris.add(Uri.parse(s));
+                selectedUriSet.clear();
+                for (String s : uriStrings) {
+                    Uri u = Uri.parse(s);
+                    selectedUris.add(u);
+                    selectedUriSet.add(u);
+                }
             }
         }
 
@@ -99,31 +108,50 @@ public class MainActivity extends AppCompatActivity
         pickImagesLauncher = registerForActivityResult(
                 new ActivityResultContracts.OpenMultipleDocuments(),
                 uris -> {
-                    selectedUris.clear();
-
-                    if (uris == null || uris.isEmpty()) {
-                        adapter.notifyDataSetChanged();
-                        return;
-                    }
+                    if (uris == null || uris.isEmpty()) return;
 
                     int dropped = 0;
+                    int duplicated = 0;
+
+                    int start = selectedUris.size(); // 추가 시작 인덱스
+
                     for (Uri u : uris) {
-                        String type = getContentResolver().getType(u); // image/jpeg, application/pdf 등으로 들어올 거임
-                        if (type != null && type.startsWith("image/")) { // 근데 오로지 image만 가능하게 할 거임
-                            selectedUris.add(u);
-                        } else {
+                        String type = getContentResolver().getType(u);
+                        if (type == null || !type.startsWith("image/")) {
                             dropped++;
+                            continue;
                         }
+
+                        // 이미 있는 항목이면 추가하지 않음
+                        if (selectedUriSet.contains(u)) {
+                            duplicated++;
+                            continue;
+                        }
+
+                        selectedUris.add(u);
+                        selectedUriSet.add(u);
                     }
 
-                    adapter.notifyDataSetChanged();
+                    int added = selectedUris.size() - start;
+                    if (added > 0) {
+                        // 새로 추가된 항목만 삽입 notify (전체 갱신 X)
+                        adapter.notifyItemRangeInserted(start, added);
+                        // 자동 스크롤: 새로 추가된 마지막 아이템으로 이동
+                        int last = selectedUris.size() - 1;
+                        rvImages.post(() -> rvImages.smoothScrollToPosition(last));
+                    }
 
-                    if (dropped > 0) {
-                        // Snackbar를 띄울 기준 뷰: 화면 루트 또는 RecyclerView
+                    if (dropped > 0 || duplicated > 0) {
                         View anchor = findViewById(android.R.id.content);
-                        Snackbar.make(anchor,
-                                        "이미지 파일만 지원합니다. " + dropped + "개 파일은 제외됨.",
-                                        Snackbar.LENGTH_LONG)
+                        String msg;
+                        if (dropped > 0 && duplicated > 0) {
+                            msg = "이미지 외 " + dropped + "개 제외, 중복 " + duplicated + "개 제외";
+                        } else if (dropped > 0) {
+                            msg = "이미지 파일만 지원합니다. " + dropped + "개 파일은 제외됨.";
+                        } else {
+                            msg = "이미 추가된 이미지 " + duplicated + "개는 제외됨.";
+                        }
+                        Snackbar.make(anchor, msg, Snackbar.LENGTH_LONG)
                                 .setAction("확인", v -> { /* no-op */ })
                                 .show();
                     }
@@ -135,6 +163,15 @@ public class MainActivity extends AppCompatActivity
                 new ActivityResultContracts.CreateDocument("application/pdf"),
                 uri -> {
                     if (uri == null) return;
+
+                    if (selectedUris.isEmpty()) {
+                        Toast.makeText(this, "이미지를 먼저 선택하세요.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (isConverting) {
+                        Toast.makeText(this, "변환 중입니다. 잠시만 기다려주세요.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
 
                     // UI: 변환 시작 상태
                     isConverting = true;
@@ -152,7 +189,6 @@ public class MainActivity extends AppCompatActivity
                                     (done, total) -> mainHandler.post(() -> updateDotsByProgress(done, total))
                             );
 
-                            // 완료: 점 3개 모두 빨강 → Toast → 점 회색 리셋(URI 목록 유지)
                             mainHandler.post(() -> {
                                 setDots(3);
                                 Toast.makeText(this, "PDF 저장 완료", Toast.LENGTH_LONG).show();
@@ -163,7 +199,8 @@ public class MainActivity extends AppCompatActivity
                                     isConverting = false;
                                 }, 900);
                             });
-                            out.flush(); // 이거 안해주면 표시될 때 0B로 뜨는 오류 (버퍼 확정 전에 파일 메타데이터가 먼저 조회됨)
+
+                            out.flush(); // 0B 표시 방지
                         } catch (Exception e) {
                             e.printStackTrace();
                             mainHandler.post(() -> {
@@ -176,6 +213,18 @@ public class MainActivity extends AppCompatActivity
                     }).start();
                 }
         );
+
+        findViewById(R.id.btnSavePdf).setOnClickListener(v -> {
+            if (selectedUris.isEmpty()) {
+                Toast.makeText(this, "이미지를 먼저 선택하세요.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (isConverting) {
+                Toast.makeText(this, "변환 중입니다. 잠시만 기다려주세요.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            createPdfLauncher.launch(buildDefaultPdfName());
+        });
     }
 
     @Override
@@ -189,27 +238,37 @@ public class MainActivity extends AppCompatActivity
     }
 
     @Override
-    public void onItemSwiped(int position) { // 스와이프 발생
-        // 기존 스낵바가 있으면 정리
+    public void onItemSwiped(int position) {
         if (undoSnackbar != null) undoSnackbar.dismiss();
 
         lastRemoved = adapter.removeAtForUndo(position);
+        if (lastRemoved != null) {
+            selectedUriSet.remove(lastRemoved.uri);
+        }
 
         undoSnackbar = Snackbar.make(rvImages, "삭제됨", Snackbar.LENGTH_LONG)
                 .setAction("삭제 취소", v -> {
-                    adapter.restore(lastRemoved);
-                    lastRemoved = null;
+                    if (lastRemoved != null) {
+                        adapter.restore(lastRemoved);
+                        selectedUriSet.add(lastRemoved.uri);
+                        lastRemoved = null;
+                    }
                 });
 
         undoSnackbar.addCallback(new Snackbar.Callback() {
             @Override
             public void onDismissed(Snackbar transientBottomBar, int event) {
-                // 여기서 “진짜 삭제 확정” 처리를 하고 싶으면(DB 저장 같은 ...) 이 위치에 두면 된다고 함.
-                // 현재는 리스트 메모리만 관리하므로 별도 처리 필요하지 않음 !
+                // 필요 시 여기서 “삭제 확정” 처리 가능 (지금은 단순 리스트 형식 관리라 필요X)
             }
         });
 
         undoSnackbar.show();
+    }
+
+    @Override
+    public void onDeleteRequested(int position) {
+        // 버튼 삭제 = Undo 흐름을 사용
+        onItemSwiped(position);
     }
 
     private void setDots(int activeCount) {
@@ -236,12 +295,6 @@ public class MainActivity extends AppCompatActivity
         View save = findViewById(R.id.btnSavePdf);
         if (pick != null) pick.setEnabled(enabled);
         if (save != null) save.setEnabled(enabled);
-    }
-
-    @Override
-    public void onDeleteRequested(int position) {
-        // 버튼 삭제도 스와이프 삭제와 동일한 Undo 흐름을 사용
-        onItemSwiped(position);
     }
 
     @Override
