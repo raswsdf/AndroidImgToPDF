@@ -46,10 +46,20 @@ public class MainActivity extends AppCompatActivity
     private boolean isConverting = false;
     private Handler mainHandler;
 
+    private static final String KEY_SELECTED_URIS = "KEY_SELECTED_URIS";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        if (savedInstanceState != null) {
+            ArrayList<String> uriStrings = savedInstanceState.getStringArrayList(KEY_SELECTED_URIS);
+            if (uriStrings != null) {
+                selectedUris.clear();
+                for (String s : uriStrings) selectedUris.add(Uri.parse(s));
+            }
+        }
 
         findViewById(R.id.btnPick).setOnClickListener(v ->
                         pickImagesLauncher.launch(new String[]{"image/*"})
@@ -135,14 +145,10 @@ public class MainActivity extends AppCompatActivity
                         try (OutputStream out = getContentResolver().openOutputStream(uri)) {
                             if (out == null) throw new IOException("OutputStream is null");
 
-                            Integer capMaxPx = 6000;
-
-                            PdfMaker.imagesToSinglePdf_MaxPage_WithOrientationPolicy(
+                            PdfMaker.imagesToSinglePdfA4Fixed(
                                     this,
                                     selectedUris,
                                     out,
-                                    capMaxPx,
-                                    false, // ★ "가장 큰 한 장" 기준으로 모든 페이지 고정
                                     (done, total) -> mainHandler.post(() -> updateDotsByProgress(done, total))
                             );
 
@@ -157,7 +163,7 @@ public class MainActivity extends AppCompatActivity
                                     isConverting = false;
                                 }, 900);
                             });
-
+                            out.flush(); // 이거 안해주면 표시될 때 0B로 뜨는 오류 (버퍼 확정 전에 파일 메타데이터가 먼저 조회됨)
                         } catch (Exception e) {
                             e.printStackTrace();
                             mainHandler.post(() -> {
@@ -215,11 +221,13 @@ public class MainActivity extends AppCompatActivity
 
     private void updateDotsByProgress(int done, int total) {
         if (total <= 0) { setDots(0); return; }
-
-        // 진행률에 따라 1개씩 채움: 1/3, 2/3, 3/3
         double ratio = done / (double) total;
-        int active = (int) Math.ceil(ratio * 3.0);
+
+        int active = (int) Math.floor(ratio * 3.0); // 올림 대신 내림해야 속도 천천히 올라가게 가능함
         active = Math.max(1, Math.min(3, active));
+
+        // done==total(= writeTo까지 끝난 진짜 완료)일 때만 3개 보장
+        if (done >= total) active = 3;
         setDots(active);
     }
 
@@ -234,6 +242,16 @@ public class MainActivity extends AppCompatActivity
     public void onDeleteRequested(int position) {
         // 버튼 삭제도 스와이프 삭제와 동일한 Undo 흐름을 사용
         onItemSwiped(position);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+
+        ArrayList<String> uriStrings = new ArrayList<>(selectedUris.size());
+        for (Uri u : selectedUris) uriStrings.add(u.toString());
+
+        outState.putStringArrayList(KEY_SELECTED_URIS, uriStrings);
     }
 }
 

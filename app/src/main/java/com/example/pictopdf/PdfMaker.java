@@ -16,6 +16,10 @@ import java.util.List;
 
 public class PdfMaker {
 
+    // 300 dpi
+    private static final int A4_W = 2480;
+    private static final int A4_H = 3508;
+
     public interface ProgressCallback {
         void onProgress(int done, int total); // done: 1..total
     }
@@ -25,62 +29,10 @@ public class PdfMaker {
         public Size(int w, int h) { this.w = w; this.h = h; }
     }
 
-    // 메인: 이미지들을 한 PDF로 (모든 페이지 동일 크기 = 최대 이미지 기준)
-    public static void imagesToSinglePdf_MaxPage(
+    public static void imagesToSinglePdfA4Fixed(
             Context context,
             List<Uri> imageUris,
             OutputStream out,
-            Integer capMaxPx // 너무 큰 페이지 상한(원치 않으면 null)
-    ) throws IOException {
-
-        if (imageUris == null || imageUris.isEmpty()) {
-            throw new IllegalArgumentException("imageUris is empty");
-        }
-
-        ContentResolver resolver = context.getContentResolver();
-
-        // 1) 페이지 크기 = 최대 이미지 기준
-        Size page = computePageSizeByMaxArea(resolver, imageUris);
-
-        // 2) 너무 큰 페이지면 cap
-        if (capMaxPx != null) {
-            page = capPageSize(page, capMaxPx);
-        }
-
-        PdfDocument pdf = new PdfDocument();
-        try {
-            for (int i = 0; i < imageUris.size(); i++) {
-                Uri uri = imageUris.get(i);
-
-                PdfDocument.PageInfo pageInfo =
-                        new PdfDocument.PageInfo.Builder(page.w, page.h, i + 1).create();
-                PdfDocument.Page p = pdf.startPage(pageInfo);
-
-                // 3) 페이지 크기에 맞춰 샘플링 디코딩(고해상도 유지 + OOM 방지)
-                Bitmap bmp = decodeBitmapUpTo(resolver, uri, page.w, page.h);
-
-                // 4) EXIF 회전 적용
-                bmp = rotateBitmapIfNeeded(resolver, uri, bmp);
-
-                // 5) 흰 배경 + fit-center로 그리기(여백 흰색)
-                drawFitCenterWhite(p.getCanvas(), bmp, page.w, page.h);
-
-                pdf.finishPage(p);
-                bmp.recycle();
-            }
-
-            pdf.writeTo(out);
-        } finally {
-            pdf.close();
-        }
-    }
-
-    public static void imagesToSinglePdf_MaxPage_WithOrientationPolicy(
-            Context context,
-            List<Uri> imageUris,
-            OutputStream out,
-            Integer capMaxPx,              // OOM 방지 상한(원치 않으면 null)
-            boolean perImageOrientation,    // true면 "가로사진=가로페이지" 정책 적용
             ProgressCallback cb
     ) throws IOException {
 
@@ -90,26 +42,20 @@ public class PdfMaker {
 
         ContentResolver resolver = context.getContentResolver();
 
-        // 1) 최대 이미지 기준 pagePortrait 계산
-        Size portrait = computePageSizeByMaxArea(resolver, imageUris);
-
-        if (capMaxPx != null) portrait = capPageSize(portrait, capMaxPx);
-
-        // 2) 가로 템플릿(스왑)
-        Size landscape = new Size(portrait.h, portrait.w);
+        // W + H 변경시 여기 !!!
+        Size a4Portrait = new Size(A4_W, A4_H);
+        Size a4Landscape = new Size(A4_H, A4_W);
 
         PdfDocument pdf = new PdfDocument();
         try {
+            int totalSteps = imageUris.size() + 1;
+            Size firstDisp = readDisplaySize(resolver, imageUris.get(0));
+            Size fixedPage = (firstDisp.w >= firstDisp.h) ? a4Landscape : a4Portrait;
             for (int i = 0; i < imageUris.size(); i++) {
                 Uri uri = imageUris.get(i);
 
-                // 이미지 표시 기준 w/h (EXIF 회전 반영)
-                Size disp = readDisplaySize(resolver, uri);
-
-                Size page = portrait;
-                if (perImageOrientation) {
-                    page = (disp.w >= disp.h) ? landscape : portrait;
-                }
+                Size page = fixedPage; // 문서 전체 방향 고정
+                Log.d("PDF", "fixedPage=" + fixedPage.w + " x " + fixedPage.h);
 
                 PdfDocument.PageInfo pageInfo =
                         new PdfDocument.PageInfo.Builder(page.w, page.h, i + 1).create();
@@ -122,48 +68,17 @@ public class PdfMaker {
                 pdf.finishPage(p);
                 bmp.recycle();
 
-                if (cb != null) cb.onProgress(i + 1, imageUris.size());
+                if (cb != null) cb.onProgress(i + 1, totalSteps);
             }
             pdf.writeTo(out);
+            if (cb != null) cb.onProgress(totalSteps, totalSteps);
         } finally {
             pdf.close();
         }
     }
 
-    // 페이지 크기 계산: "실제로 존재하는 한 장" 중 (w*h) 면적이 가장 큰 이미지의 display size(회전 반영)를 사용
-    private static Size computePageSizeByMaxArea(ContentResolver resolver, List<Uri> uris) throws IOException {
-        long bestArea = -1;
-        int bestMaxEdge = -1; // (선택) 면적이 같을 때 더 큰 변을 우선
-        Size best = new Size(1, 1);
-
-        for (Uri u : uris) {
-            Size s = readDisplaySize(resolver, u); // EXIF 회전 반영된 표시 크기
-            long area = (long) s.w * (long) s.h;
-            int maxEdge = Math.max(s.w, s.h);
-
-            if (area > bestArea || (area == bestArea && maxEdge > bestMaxEdge)) {
-                bestArea = area;
-                bestMaxEdge = maxEdge;
-                best = s;
-            }
-        }
-        Log.d("PdfMaker", "base page = " + best.w + " x " + best.h + ", area=" + bestArea);
-        return best; // 가장 큰 “한 장”의 크기
-    }
-
-    // 너무 큰 페이지를 capMaxPx 상한으로 캡 (비율 유지)
-    private static Size capPageSize(Size page, int capMaxPx) {
-        float scale = Math.min(
-                capMaxPx / (float) page.w,
-                capMaxPx / (float) page.h
-        );
-        scale = Math.min(scale, 1f); // 이미 작으면 그대로
-        int w = Math.max(1, Math.round(page.w * scale));
-        int h = Math.max(1, Math.round(page.h * scale));
-        return new Size(w, h);
-    }
-
-    // bounds만 읽고 + EXIF 회전이면 w/h swap 해서 “표시 기준” 크기 반환
+    // bounds만 읽고 + EXIF 회전이면 w/h swap 해서 표시 기준 크기 반환
+    // 첫 장 기준 방향 고정
     private static Size readDisplaySize(ContentResolver resolver, Uri uri) throws IOException {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inJustDecodeBounds = true;
@@ -201,7 +116,7 @@ public class PdfMaker {
         }
     }
 
-    // 페이지 크기에 맞춰 “필요한 만큼만” 샘플링 디코딩
+    // 페이지 크기에 맞춰 필요한 만큼만 샘플링 디코딩
     private static Bitmap decodeBitmapUpTo(ContentResolver resolver, Uri uri, int targetW, int targetH) throws IOException {
         BitmapFactory.Options b = new BitmapFactory.Options();
         b.inJustDecodeBounds = true;
@@ -215,6 +130,7 @@ public class PdfMaker {
         if (srcW <= 0 || srcH <= 0) throw new IOException("Invalid decode bounds: " + uri);
 
         int inSample = calcInSampleSize(srcW, srcH, targetW, targetH);
+        Log.d("PDF", "inSample=" + inSample + " target=" + targetW + "x" + targetH + " src=" + srcW + "x" + srcH);
 
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = false;
@@ -268,6 +184,9 @@ public class PdfMaker {
         float top  = (pageH - drawH) / 2f;
 
         RectF dst = new RectF(left, top, left + drawW, top + drawH);
-        canvas.drawBitmap(bmp, null, dst, null);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setFilterBitmap(scale < 1.0f);
+        paint.setDither(true);
+        canvas.drawBitmap(bmp, null, dst, paint);
     }
 }
