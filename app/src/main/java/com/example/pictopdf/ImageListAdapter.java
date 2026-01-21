@@ -160,13 +160,17 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         return new RemovedItem(removed, pos);
     }
 
-    // Undo 시 복원
-    public void restore(RemovedItem removedItem) {
-        if (removedItem == null) return;
+    // Undo 시 복원 + 실제 삽입된 위치 반환
+    public int restore(RemovedItem removedItem) {
+        if (removedItem == null) return RecyclerView.NO_POSITION;
+
         int pos = Math.max(0, Math.min(removedItem.pos, items.size()));
         items.add(pos, removedItem.uri);
+
         notifyItemInserted(pos);
         notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_POS_ONLY);
+
+        return pos;
     }
 
     private static String ellipsize50(String s) {

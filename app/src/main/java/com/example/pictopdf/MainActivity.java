@@ -249,8 +249,19 @@ public class MainActivity extends AppCompatActivity
         undoSnackbar = Snackbar.make(rvImages, "삭제됨", Snackbar.LENGTH_LONG)
                 .setAction("삭제 취소", v -> {
                     if (lastRemoved != null) {
-                        adapter.restore(lastRemoved);
+                        int restoredPos = adapter.restore(lastRemoved);
                         selectedUriSet.add(lastRemoved.uri);
+
+                        // 복구된 아이템으로 이동 (레이아웃 반영 이후 실행 권장)
+                        rvImages.post(() -> {
+                            RecyclerView.LayoutManager lm = rvImages.getLayoutManager();
+                            if (lm instanceof LinearLayoutManager && restoredPos != RecyclerView.NO_POSITION) {
+                                ((LinearLayoutManager) lm).scrollToPositionWithOffset(restoredPos, 0);
+                            } else if (restoredPos != RecyclerView.NO_POSITION) {
+                                rvImages.smoothScrollToPosition(restoredPos);
+                            }
+                        });
+
                         lastRemoved = null;
                     }
                 });
