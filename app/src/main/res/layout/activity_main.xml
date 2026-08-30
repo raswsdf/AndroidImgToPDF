@@ -4,13 +4,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/white"
     android:padding="16dp">
 
     <TextView
         android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="선택한 이미지 첫 장 기준으로 방향 설정 \n            &amp; A4 사이즈 pdf 변환 (300 dpi) "
+        android:text="@string/main_description"
         android:alpha="0.7"
         android:textSize="12sp"
         android:layout_marginTop="3sp"
@@ -35,14 +36,14 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:text="이미지 선택"
+            android:text="@string/select_images"
             android:textSize="13sp"
             android:textAllCaps="false"
             app:cornerRadius="14dp"
             app:icon="@drawable/select"
             app:iconSize="20dp"
             app:iconTint="@color/white"
-            android:backgroundTint="@color/burgundy"
+            android:backgroundTint="@color/button_pick_background"
             android:textColor="@color/white"/>
 
         <LinearLayout
@@ -79,7 +80,7 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:text="PDF 저장"
+            android:text="@string/save_pdf"
             android:textSize="13sp"
             android:textAllCaps="false"
             app:cornerRadius="14dp"

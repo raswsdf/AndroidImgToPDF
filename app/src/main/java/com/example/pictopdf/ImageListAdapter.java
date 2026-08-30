@@ -21,29 +21,44 @@ import java.util.List;
 
 public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> {
 
-    public interface DragStartListener { // 드래그 시작 요청을 MainActivity로 전달
+    public interface DragStartListener {
+        // 드래그 핸들 터치 시작 전달
         void onStartDrag(RecyclerView.ViewHolder viewHolder);
     }
 
     public interface DeleteListener {
+        // 현재 어댑터 위치의 삭제 요청 전달
         void onDeleteRequested(int position);
     }
 
-    private final DeleteListener deleteListener;
-
-    // 번호/텍스트만 갱신할 때 사용하는 payload (아이템 전체 바인딩 X ... 썸네일 Glide 재로딩 XXX)
-    public static final String PAYLOAD_POS_ONLY = "pos_only";
-
-    private final List<Uri> items; // 리사이클러 뷰에 표시할 이미지 Uri 리스트
-    private final DragStartListener dragStartListener;
-
-    public ImageListAdapter(Context context, DeleteListener deleteListener, List<Uri> items, DragStartListener dragStartListener) {
-        this.deleteListener = deleteListener;
-        this.items = items;
-        this.dragStartListener = dragStartListener;
-        setHasStableIds(false);
+    public interface PreviewListener {
+        // 선택 이미지 URI의 미리보기 요청 전달
+        void onPreviewRequested(Uri uri);
     }
 
+    private final DeleteListener deleteListener;
+    private final PreviewListener previewListener;
+
+    private static final String PAYLOAD_LIGHTWEIGHT_UPDATE = "lightweight_update";
+
+    private final List<Uri> items; // 목록 표시용 이미지 URI
+    private final DragStartListener dragStartListener;
+    private boolean editingEnabled = true;
+
+    // 공유 이미지 목록과 사용자 동작 콜백 연결
+    public ImageListAdapter(
+            List<Uri> items,
+            DeleteListener deleteListener,
+            DragStartListener dragStartListener,
+            PreviewListener previewListener
+    ) {
+        this.items = items;
+        this.deleteListener = deleteListener;
+        this.dragStartListener = dragStartListener;
+        this.previewListener = previewListener;
+    }
+
+    // 이미지 항목 레이아웃 기반 ViewHolder 생성
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -51,31 +66,37 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         return new VH(v);
     }
 
-    // payload 지원: 번호만 바뀔 때는 썸네일 재로딩 안 함
+    // 썸네일 재로딩 없는 정보 및 편집 상태 부분 갱신
     @Override
     public void onBindViewHolder(@NonNull VH h, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_POS_ONLY)) {
+        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_LIGHTWEIGHT_UPDATE)) {
             bindInfoOnly(h, position);
+            bindEditingState(h);
             return;
         }
         onBindViewHolder(h, position);
     }
 
+    // 썸네일과 미리보기, 삭제, 드래그 동작 전체 바인딩
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         Uri uri = items.get(position);
 
-        // 1) 번호/텍스트
         bindInfoOnly(h, position);
+        bindEditingState(h);
 
-        // 2) 썸네일
         Glide.with(h.ivThumb)
                 .load(uri)
                 .fitCenter()
                 .into(h.ivThumb);
 
-        // 3) 삭제 버튼
+        h.ivThumb.setOnClickListener(v -> {
+            if (!editingEnabled) return;
+            previewListener.onPreviewRequested(uri);
+        });
+
         h.btnDelete.setOnClickListener(v -> {
+            if (!editingEnabled) return;
             int pos = h.getBindingAdapterPosition();
             if (pos == RecyclerView.NO_POSITION) return;
 
@@ -84,8 +105,9 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
             }
         });
 
-        // 4) 핸들을 잡을 때만 드래그 시작
+        // 핸들 누름 동작만 드래그 시작 조건
         h.ivHandle.setOnTouchListener((v, event) -> {
+            if (!editingEnabled) return false;
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 dragStartListener.onStartDrag(h);
                 return true;
@@ -94,28 +116,47 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         });
     }
 
+    // 선택 순번과 표시 파일명 부분 바인딩
     private void bindInfoOnly(@NonNull VH h, int position) {
         Uri uri = items.get(position);
         h.tvIndex.setText((position + 1) + "번째 선택");
         String name = getDisplayNameOrFallback(h.itemView.getContext(), uri);
-        h.tvUri.setText(ellipsize50(name)); // tvUri를 "파일명" 표시로 사용
+        h.tvUri.setText(ellipsize50(name));
     }
 
+    // 저장 상태에 따른 미리보기, 삭제, 드래그 활성화 반영
+    private void bindEditingState(@NonNull VH h) {
+        h.ivThumb.setEnabled(editingEnabled);
+        h.btnDelete.setEnabled(editingEnabled);
+        h.btnDelete.setAlpha(editingEnabled ? 0.55f : 0.25f);
+        h.ivHandle.setEnabled(editingEnabled);
+        h.ivHandle.setAlpha(editingEnabled ? 0.6f : 0.25f);
+    }
+
+    // 값 변경 시 가벼운 항목 상태 갱신
+    public void setEditingEnabled(boolean enabled) {
+        if (editingEnabled == enabled) return;
+        editingEnabled = enabled;
+        notifyItemRangeChanged(0, items.size(), PAYLOAD_LIGHTWEIGHT_UPDATE);
+    }
+
+    // 현재 선택 이미지 개수 반환
     @Override
     public int getItemCount() {
         return items.size();
     }
 
-    // 드래그 이동
+    // 편집 활성 상태와 유효 위치 조건의 이미지 순서 교환
     public void onItemMove(int fromPosition, int toPosition) {
+        if (!editingEnabled) return;
         if (fromPosition < 0 || toPosition < 0 || fromPosition >= items.size() || toPosition >= items.size()) return;
         Collections.swap(items, fromPosition, toPosition);
         notifyItemMoved(fromPosition, toPosition);
     }
 
-    // 드래그가 끝났을 때 번호만 전체 갱신
+    // 드래그 완료 후 선택 순번 전체 부분 갱신
     public void onDragFinishedRefreshPositions() {
-        notifyItemRangeChanged(0, items.size(), PAYLOAD_POS_ONLY);
+        notifyItemRangeChanged(0, items.size(), PAYLOAD_LIGHTWEIGHT_UPDATE);
     }
 
     static class VH extends RecyclerView.ViewHolder {
@@ -125,6 +166,7 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         ImageButton btnDelete;
         ImageView ivHandle;
 
+        // 이미지 항목의 화면 참조 보관
         VH(@NonNull View itemView) {
             super(itemView);
             ivThumb = itemView.findViewById(R.id.ivThumb);
@@ -135,32 +177,24 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         }
     }
 
-    // 외부(스와이프/버튼) 삭제 공통 처리
-    public void removeAt(int pos) {
-        if (pos < 0 || pos >= items.size()) return;
-        items.remove(pos);
-        notifyItemRemoved(pos);
-        // 삭제 이후 번호만 빠르게 갱신(썸네일 재로딩 최소화)
-        notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_POS_ONLY);
-    }
-
     // 삭제한 항목 복구를 위한 데이터
     public static class RemovedItem {
         public final Uri uri;
         public final int pos;
+        // 삭제 URI와 원래 위치 보관
         public RemovedItem(Uri uri, int pos) { this.uri = uri; this.pos = pos; }
     }
 
-    // 스와이프 삭제용: 지운 항목을 반환(Undo에 사용)
+    // 유효 위치 삭제와 Undo 복구 정보 반환
     public RemovedItem removeAtForUndo(int pos) {
         if (pos < 0 || pos >= items.size()) return null;
         Uri removed = items.remove(pos);
         notifyItemRemoved(pos);
-        notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_POS_ONLY);
+        notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_LIGHTWEIGHT_UPDATE);
         return new RemovedItem(removed, pos);
     }
 
-    // Undo 시 복원 + 실제 삽입된 위치 반환
+    // 원래 위치 범위 보정 후 Undo 복원 위치 반환
     public int restore(RemovedItem removedItem) {
         if (removedItem == null) return RecyclerView.NO_POSITION;
 
@@ -168,19 +202,21 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
         items.add(pos, removedItem.uri);
 
         notifyItemInserted(pos);
-        notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_POS_ONLY);
+        notifyItemRangeChanged(pos, Math.max(0, items.size() - pos), PAYLOAD_LIGHTWEIGHT_UPDATE);
 
         return pos;
     }
 
+    // 50자 초과 문자열의 말줄임 변환
     private static String ellipsize50(String s) {
         if (s == null) return "";
         if (s.length() <= 50) return s;
         return s.substring(0, 47) + "...";
     }
 
+    // 콘텐츠 표시명, 경로 일부, URI 순서로 파일명 대체 판독
     private static String getDisplayNameOrFallback(Context context, Uri uri) {
-        // 1) SAF/갤러리 content:// 인 경우 DISPLAY_NAME 조회
+        // 콘텐츠 URI의 표시명 우선 조회
         if ("content".equalsIgnoreCase(uri.getScheme())) {
             Cursor c = null;
             try {
@@ -202,11 +238,11 @@ public class ImageListAdapter extends RecyclerView.Adapter<ImageListAdapter.VH> 
             }
         }
 
-        // 2) 마지막 path 조각으로 fallback
+        // 표시명 없으면 마지막 경로 대체
         String last = uri.getLastPathSegment();
         if (last != null && !last.isEmpty()) return last;
 
-        // 3) 최후: uri 문자열
+        // 경로 없으면 전체 URI 문자열 대체
         return uri.toString();
     }
 
